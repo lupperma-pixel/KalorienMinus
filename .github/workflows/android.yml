@@ -19,6 +19,7 @@ jobs:
         run: |
           set -eu
           test -n "$SIGNING_KEY" && test -n "$SIGNING_PASSWORD"
+          if [ ! -f AndroidManifest.xml ]; then unzip -o KalorienMinus-GitHub.zip; fi
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
           curl -fsSL https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar -o core.jar
