@@ -18,22 +18,25 @@ jobs:
       - name: Build APK
         run: |
           set -eu
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/platform-35_r02.zip -o sdk.zip
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/build-tools_r35_linux.zip -o build.zip
+          unzip -q sdk.zip
+          unzip -q build.zip
+          export PATH="$GITHUB_WORKSPACE/android-15:$PATH"
           curl -fsSL https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar -o core.jar
           echo '8d8064c1636fdaef7189dd9055c7d59950a8940a12f2293956446ec3c109fd82  core.jar' | sha256sum -c -
           mkdir -p out
           aapt2 compile --dir res -o resources.zip
-          aapt2 link -I "$ANDROID_HOME/platforms/android-35/android.jar" --manifest AndroidManifest.xml -A assets -o raw.apk resources.zip
-          javac -source 8 -target 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar:core.jar" -d out Main.java
+          aapt2 link -I "$GITHUB_WORKSPACE/android-35/android.jar" --manifest AndroidManifest.xml -A assets -o raw.apk resources.zip
+          javac -source 8 -target 8 -cp "$GITHUB_WORKSPACE/android-35/android.jar:core.jar" -d out Main.java
           jar cf app.jar -C out .
-          d8 --min-api 26 --lib "$ANDROID_HOME/platforms/android-35/android.jar" app.jar core.jar
+          d8 --min-api 26 --lib "$GITHUB_WORKSPACE/android-35/android.jar" app.jar core.jar
           zip -q raw.apk classes.dex
           zipalign -f 4 raw.apk aligned.apk
       - name: Verify signed package and compare compiled assets
         run: |
           set -euo pipefail
-          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          export PATH="$GITHUB_WORKSPACE/android-15:$PATH"
           cp dist/KalorienMinus.apk .
           apksigner verify --print-certs KalorienMinus.apk | grep -Fx 'Signer #1 certificate SHA-256 digest: 9efe9a422811c082caaaa60efba1077aa236a2653b344542ed4c52cb7d4a6185'
           for f in assets/index.html AndroidManifest.xml resources.arsc; do
