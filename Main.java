@@ -42,12 +42,36 @@ public class Main extends Activity {
  Intent i=new Intent(export?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(export?"application/json":"*/*");
  if(export)i.putExtra(Intent.EXTRA_TITLE,"KalorienMinus.json");startActivityForResult(i,export?11:12);
  }catch(Exception e){js("msg","Dateiauswahl nicht verfügbar.");}});}
+ String fetchJson(String url)throws Exception{
+ HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
+ try{
+ c.setConnectTimeout(8000);c.setReadTimeout(12000);
+ c.setRequestProperty("User-Agent","KalorienMinus/1.0.2 (Android; de.kalorienminus.tagebuch)");
+ c.setRequestProperty("Accept","application/json");
+ int status=c.getResponseCode();
+ if(status==404&&url.contains("/api/v2/product/"))return "{}";
+ if(status!=200)throw new IOException("HTTP "+status);
+ return read(c.getInputStream());
+ }finally{c.disconnect();}
+ }
  @JavascriptInterface public void lookup(String q,boolean barcode,int id){new Thread(()->{
- try{String fields="code,product_name,product_name_de,brands,nutriments,quantity";
- String path=barcode?"/api/v2/product/"+URLEncoder.encode(q,"UTF-8")+".json?fields="+fields:"/cgi/search.pl?search_simple=1&action=process&json=1&page_size=15&search_terms="+URLEncoder.encode(q,"UTF-8")+"&fields="+fields;
- HttpURLConnection c=(HttpURLConnection)new URL("https://de.openfoodfacts.org"+path).openConnection();
- c.setConnectTimeout(8000);c.setReadTimeout(12000);c.setRequestProperty("User-Agent","KalorienMinus/1.0 (Android; de.kalorienminus.tagebuch)");
- js("results"+id,c.getResponseCode()==404?"{}":read(c.getInputStream()));c.disconnect();
+ try{
+ String fields="code,product_name,product_name_de,brands,nutriments,quantity";
+ String encoded=URLEncoder.encode(q.trim(),"UTF-8");
+ if(barcode){
+ js("results"+id,fetchJson("https://de.openfoodfacts.org/api/v2/product/"+encoded+".json?fields="+fields));
+ return;
+ }
+ try{
+ JSONObject data=new JSONObject(fetchJson("https://search.openfoodfacts.org/search?q="+encoded+"&page_size=15&fields="+fields));
+ JSONArray hits=data.optJSONArray("hits");
+ if(hits==null||data.optBoolean("timed_out",false))throw new IOException("Invalid search response");
+ js("results"+id,new JSONObject().put("products",hits).toString());
+ }catch(Exception modernFailure){
+ JSONObject data=new JSONObject(fetchJson("https://de.openfoodfacts.org/cgi/search.pl?search_simple=1&action=process&json=1&page_size=15&search_terms="+encoded+"&fields="+fields));
+ if(data.optJSONArray("products")==null)throw new IOException("Invalid search response");
+ js("results"+id,data.toString());
+ }
  }catch(Exception e){js("results"+id,"");}
  }).start();}
  @JavascriptInterface public void scan(){runOnUiThread(()->{if(checkSelfPermission("android.permission.CAMERA")!=0) requestPermissions(new String[]{"android.permission.CAMERA"},1);else camera();});}
