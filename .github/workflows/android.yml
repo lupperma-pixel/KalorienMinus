@@ -1,8 +1,8 @@
 name: Android APK
 on:
   push:
-    branches: ['fix/text-search']
-    paths: ['.github/workflows/android.yml']
+    branches: [main]
+    paths: ['dist/KalorienMinus.apk', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -33,32 +33,20 @@ jobs:
           d8 --min-api 26 --lib "$GITHUB_WORKSPACE/android-35/android.jar" app.jar core.jar
           zip -q raw.apk classes.dex
           zipalign -f 4 raw.apk aligned.apk
-      - name: Sign with existing release credentials
-        env:
-          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - name: Verify signed package and compare compiled assets
         run: |
           set -euo pipefail
-          test -n "$KS_B64" && test -n "$KS_PASS" || { echo "Existing release credentials unavailable"; exit 1; }
-          umask 077
-          trap 'rm -f "$RUNNER_TEMP/kalorienminus.p12"' EXIT
-          printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/kalorienminus.p12"
           export PATH="$GITHUB_WORKSPACE/android-15:$PATH"
-          apksigner sign --ks "$RUNNER_TEMP/kalorienminus.p12" --ks-pass env:KS_PASS --out KalorienMinus.apk aligned.apk
+          cp dist/KalorienMinus.apk .
           apksigner verify --print-certs KalorienMinus.apk | grep -Fx 'Signer #1 certificate SHA-256 digest: 9efe9a422811c082caaaa60efba1077aa236a2653b344542ed4c52cb7d4a6185'
-          aapt2 dump badging KalorienMinus.apk | grep -F "versionName='1.0.2'"
-      - name: Save verified signed APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: KalorienMinus-1.0.2
-          path: KalorienMinus.apk
-          if-no-files-found: error
-      - name: Store signed APK on repair branch
+          for f in assets/index.html AndroidManifest.xml resources.arsc; do
+            cmp <(unzip -p aligned.apk "$f") <(unzip -p KalorienMinus.apk "$f")
+          done
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
-          cp KalorienMinus.apk dist/KalorienMinus.apk
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/KalorienMinus.apk
-          git commit -m "Store verified KalorienMinus 1.0.2 APK"
-          git push
+          version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
+          test -n "$version"
+          if gh release view "v$version" >/dev/null 2>&1; then exit 0; fi
+          gh release create "v$version" KalorienMinus.apk --title "KalorienMinus $version" --target "$GITHUB_SHA" --notes "Download und Teilen direkt unter Profil → Softwareupdate."
