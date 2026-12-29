@@ -17,6 +17,7 @@ span{overflow-wrap:anywhere;min-width:0}.row span+span{text-align:right;flex-shr
 footer{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(94%,530px);background:var(--card);padding:10px;border-radius:26px;margin-bottom:12px;box-shadow:0 6px 32px #05253620}
 footer button{padding:10px 4px;font-size:14px}footer svg,header svg{width:23px;margin:0 auto 2px}
 .primary{color:white;background:#00776c;border-radius:16px;padding:14px}.danger{color:#d64b45}
+.entry-mode{display:flex;gap:4px;padding:4px;border-radius:16px;background:var(--card);margin:10px 0}.entry-mode button{flex:1;min-width:0;font-size:14px;border-radius:12px;padding:10px 4px}.entry-mode button[aria-pressed="true"]{background:var(--bg);color:var(--ink)}.quick-input input{font-size:26px;font-weight:600;min-height:60px}
 #toast{position:fixed;bottom:110px;left:8%;right:8%;text-align:center;background:var(--ink);color:var(--bg);padding:14px;border-radius:20px;z-index:5}
 dialog{background:var(--card);color:var(--ink);border:none;border-radius:22px;width:90%;max-width:440px}dialog::backdrop{background:#0007}
 </style><main></main><div hidden id="toast"></div><dialog></dialog>
@@ -41,13 +42,13 @@ let p={year:N('year'),sex:val('sex'),height:N('height'),goal:N('goal'),pal:N('pa
 if(!(Number.isInteger(age)&&age>=19&&age<=78&&p.height>=120&&p.height<=230&&w>=35&&w<=350&&p.goal>=18.5*(p.height/100)**2&&p.goal<=350&&w>=18.5*(p.height/100)**2&&(!p.cut||p.goal<=w)&&(p.kcal===0||p.kcal>=1200&&p.kcal<=8000)&&(p.pro===0||p.pro>=1&&p.pro<=400)))return msg('Prüfe Alter, Größe und Ziele. Kein Untergewicht, beim Abnehmen Ziel höchstens aktuelles Gewicht.')
 if(!db.p)db.weights[today()]=w;db.p=p;update()}
 function update(){day=today();db.targets[day]=calc(db.p,trend());save();home()}
-function ring(title,used,total,u,color){let diff=total-used,over=diff<0
-return '<div style="color:var(--'+color+')"><b>'+title+'</b><figure><svg viewBox="0 0 120 120"><g fill="none" stroke-width="9"><circle cx="60" cy="60" r="52" stroke="var(--line)"/><circle cx="60" cy="60" r="52" stroke="currentColor" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="'+Math.min(1,used/total)*326.73+' 327"/></g></svg><figcaption><strong>'+num(Math.abs(diff))+'</strong>'+u+(over?' darüber':diff?' offen':' · erreicht')+'</figcaption></figure><small>'+num(used)+' von '+num(total)+' '+u+'</small></div>'}
+function ring(title,used,total,u,color,knownOnly=false){let diff=total-used,over=diff<0
+return '<div style="color:var(--'+color+')"><b>'+title+'</b><figure><svg viewBox="0 0 120 120"><g fill="none" stroke-width="9"><circle cx="60" cy="60" r="52" stroke="var(--line)"/><circle cx="60" cy="60" r="52" stroke="currentColor" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="'+Math.min(1,used/total)*326.73+' 327"/></g></svg><figcaption><strong>'+num(knownOnly?used:Math.abs(diff))+'</strong>'+u+(knownOnly?' erfasst':over?' darüber':diff?' offen':' · erreicht')+'</figcaption></figure><small>'+num(used)+' von '+num(total)+' '+u+'</small></div>'}
 function home(){
 if(!db.p)return profile()
 if(!db.targets[today()]){db.targets[today()]=calc(db.p,trend());save()}
-let [k,p]=db.targets[day]||calc(db.p,trend()),list=db.days[day]||[],sum=key=>list.reduce((s,x)=>s+x[key]*x.qty/x.base,0)
-render('home','<header><div>'+btn('‹','move(-1)')+btn(fmt(day),'resetDay()')+(day==today()?'':btn('›','move(1)'))+'</div>'+btn(icon('M3 7H8M12 7H21M3 17H13M17 17H21M8 4V10H12V4ZM13 14V20H17V14Z')+'<small>Profil</small>','settings()')+'</header><h1>'+(day==today()?'Heute':new Date(day+'T12:00').toLocaleDateString('de-DE',{weekday:'long'}))+'</h1><section>'+ring('Kalorien',Math.round(sum('k')),k,'kcal','a')+ring('Eiweiß',Math.round(sum('p')*10)/10,p,'g','b')+'</section><h2>Gegessen</h2><article>'+(list.map((x,i)=>row(esc(x.name)+'<small>'+num(x.qty)+' '+(x.unit=='Portion'&&x.qty!=1?'Portionen':x.unit)+'</small>',Math.round(x.k*x.qty/x.base)+' kcal<small>'+num(x.p*x.qty/x.base)+' g Eiweiß</small>','edit('+i+')')).join('')||'<p>Noch keine Einträge. Scanne ein Produkt oder gib die Werte direkt ein.</p>')+'</article><h2>Gewicht</h2><article>'+row((day==today()||db.weights[day]?num(day==today()?current():db.weights[day])+' kg':'Keine Messung')+'<small>Ziel · '+num(db.p.goal)+' kg</small>','Eintragen ›','weight()')+'</article><footer>'+btn(icon('M16 16L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10')+'Suchen','search()')+btn(icon('M3 8V4H7M17 4H21V8M3 16V20H7M17 20H21V16M7 8V16M11 8V16M15 8V16M18 8V16')+'Scannen','scan()','primary')+btn(icon('M12 3V21M3 12H21')+'Manuell','manual()')+'</footer>')}
+let [k,p]=db.targets[day]||calc(db.p,trend()),list=db.days[day]||[],sum=key=>list.reduce((s,x)=>s+(Number.isFinite(x[key])?x[key]*x.qty/x.base:0),0),unknown=list.filter(x=>x.p===null).length
+render('home','<header><div>'+btn('‹','move(-1)')+btn(fmt(day),'resetDay()')+(day==today()?'':btn('›','move(1)'))+'</div>'+btn(icon('M3 7H8M12 7H21M3 17H13M17 17H21M8 4V10H12V4ZM13 14V20H17V14Z')+'<small>Profil</small>','settings()')+'</header><h1>'+(day==today()?'Heute':new Date(day+'T12:00').toLocaleDateString('de-DE',{weekday:'long'}))+'</h1><section>'+ring('Kalorien',Math.round(sum('k')),k,'kcal','a')+ring('Eiweiß',Math.round(sum('p')*10)/10,p,'g','b',unknown>0)+'</section>'+(unknown?'<p>'+unknown+(unknown===1?' Eintrag ohne Eiweißangabe.':' Einträge ohne Eiweißangabe.')+' Es zählen nur bekannte Werte.</p>':'')+'<h2>Gegessen</h2><article>'+(list.map((x,i)=>row(entryName(x),entryValues(x),'edit('+i+')')).join('')||'<p>Noch keine Einträge. Scanne ein Produkt oder gib die Werte direkt ein.</p>')+'</article><h2>Gewicht</h2><article>'+row((day==today()||db.weights[day]?num(day==today()?current():db.weights[day])+' kg':'Keine Messung')+'<small>Ziel · '+num(db.p.goal)+' kg</small>','Eintragen ›','weight()')+'</article><footer>'+btn(icon('M16 16L22 22M18 10A8 8 0 1 1 2 10A8 8 0 1 1 18 10')+'Suchen','search()')+btn(icon('M3 8V4H7M17 4H21V8M3 16V20H7M17 20H21V16M7 8V16M11 8V16M15 8V16M18 8V16')+'Scannen','scan()','primary')+btn(icon('M12 3V21M3 12H21')+'Manuell','manual()')+'</footer>')}
 function resetDay(){day=today();home()}
 function move(i){let d=new Date(day+'T12:00');d.setDate(d.getDate()+i);day=date(d);home()}
 let last=today()
@@ -59,11 +60,31 @@ let ks=Object.keys(db.weights).sort().slice(-30),ws=ks.map(k=>db.weights[k]),min
 render('weight',heading('Gewicht')+'<article>'+field(fmt(day)+' · kg','kg',db.weights[day]||'')+btn('Speichern','weigh()','primary')+'<p>Für deine Ziele zählt der Durchschnitt der letzten sieben Tage mit Bezug zur neuesten Messung.</p></article><h2>Letzte Messungen</h2><article>'+(ks.length>1?'<svg viewBox="0 0 300 92"><polyline fill="none" stroke="var(--a)" stroke-width="3" points="'+ws.map((w,i)=>[6+i*288/(ks.length-1),80-(w-min)*68/(max-min||1)].join(',')).join(' ')+'"/></svg>':'')+ks.reverse().map(k=>'<p>'+fmt(k)+' · '+num(db.weights[k])+' kg</p>').join('')+'</article>')}
 function weigh(){let w=N('kg');if(!(w>=Math.max(35,18.5*(db.p.height/100)**2)&&w<=350))return msg('Gewicht außerhalb des unterstützten Bereichs.');db.weights[day]=w;update()}
 let item,idx,found=[]
-function manual(){form({name:'',unit:'Portion',qty:1,k:'',p:'',base:1})}
-function edit(i){form(db.days[day][i],i)}
-function form(x,i=-1){
+function entryName(x){return esc(x.name)+'<small>'+(x.quick?'Schnelleingabe':num(x.qty)+' '+(x.unit=='Portion'&&x.qty!=1?'Portionen':x.unit))+'</small>'}
+function entryValues(x){return x.k===''||x.p===''?'Werte ergänzen':Math.round(x.k*x.qty/x.base)+' kcal<small>'+(x.p===null?'Eiweiß nicht angegeben':num(x.p*x.qty/x.base)+' g Eiweiß')+'</small>'}
+function modeBar(quick){return '<div class="entry-mode" role="group" aria-label="Eingabeart"><button aria-pressed="'+quick+'" onclick="'+(quick?'void(0)':'toQuick()')+'">Nur Kalorien</button><button aria-pressed="'+(!quick)+'" onclick="'+(quick?'toDetailed()':'void(0)')+'">Ausführlich</button></div>'}
+function manual(){form({name:'',unit:'Portion',qty:1,k:'',p:'',base:1},-1,true)}
+function quickForm(x,i=-1){
 item=x;idx=i
-render('form',heading(i<0?'Hinzufügen':'Eintrag ändern')+'<p>'+fmt(day)+'</p><article>'+field('Lebensmittel oder Gericht','name',x.name,'text')+select('Nährwerte für','unit',[['Portion','Eine Portion (Gesamtwerte)'],['g','100 g'],['ml','100 ml']],x.unit)+field('Kalorien in kcal','energy',x.k)+field('Eiweiß in g','protein',x.p)+field('Menge','qty',x.qty)+'<div id="pack"></div><p id="total"></p></article>'+btn('Speichern','add()','primary')+(i>=0?btn('Eintrag löschen','removeItem()','danger'):'')+(x.code?'<p>Barcode '+esc(x.code)+' · Bitte mit der Packung abgleichen.</p>':''))
+render('form',heading(i<0?'Hinzufügen':'Eintrag ändern')+'<p>'+fmt(day)+'</p>'+modeBar(true)+'<article><div class="quick-input">'+field('Kalorien in kcal','energy',x.k)+'</div>'+field('Name (optional)','name',x.name,'text')+'<p>Gesamtwert · Eiweiß bleibt unbekannt.</p></article>'+btn('Speichern','addQuick()','primary')+(i>=0?btn('Eintrag löschen','removeItem()','danger'):''))
+$('#energy').onkeydown=e=>{if(e.key==='Enter')addQuick()}
+}
+function toQuick(){
+let k=val('energy'),qty=N('qty'),factor=qty/(val('unit')==='Portion'?1:100)
+quickForm({name:val('name'),k:k&&Number.isFinite(N('energy'))&&factor>0?Math.round(N('energy')*factor*100)/100:'',p:null,quick:true,unit:'Portion',base:1,qty:1},idx)
+}
+function toDetailed(){form({name:val('name'),k:val('energy'),p:'',quick:false,unit:'Portion',base:1,qty:1},idx,true)}
+function addQuick(){
+let x={name:val('name')||'Kalorien',k:N('energy'),p:null,quick:true,unit:'Portion',base:1,qty:1,time:Date.now()}
+if(!val('energy')||!validItem(x))return msg('Bitte einen gültigen Kalorienwert eingeben.')
+saveItem(x)
+}
+
+function edit(i){form(db.days[day][i],i)}
+function form(x,i=-1,manualMode=false){
+if(x.quick)return quickForm(x,i);
+item=x;idx=i
+render('form',heading(i<0?'Hinzufügen':'Eintrag ändern')+'<p>'+fmt(day)+'</p>'+(manualMode?modeBar(false):'')+'<article>'+field('Lebensmittel oder Gericht','name',x.name,'text')+select('Nährwerte für','unit',[['Portion','Eine Portion (Gesamtwerte)'],['g','100 g'],['ml','100 ml']],x.unit)+field('Kalorien in kcal','energy',x.k)+field('Eiweiß in g','protein',x.p)+field('Menge','qty',x.qty)+'<div id="pack"></div><p id="total"></p></article>'+btn('Speichern','add()','primary')+(i>=0?btn('Eintrag löschen','removeItem()','danger'):'')+(x.code?'<p>Barcode '+esc(x.code)+' · Bitte mit der Packung abgleichen.</p>':''))
 $('#unit').onchange=()=>{$('#qty').value=val('unit')=='Portion'?1:100;preview()}
 $('article').oninput=preview;preview()}
 function preview(){let u=val('unit'),factor=N('qty')/(u=='Portion'?1:100)
@@ -73,16 +94,18 @@ $('#total').textContent=val('energy')&&val('protein')&&factor>0?'Gesamt · '+Mat
 function portion(n){$('#qty').value=item.pack*n;preview()}
 function add(){let x={...item,name:val('name')||'Eigene Eingabe',unit:val('unit'),base:val('unit')=='Portion'?1:100,qty:N('qty'),k:N('energy'),p:N('protein'),time:Date.now()}
 if(!val('energy')||!val('protein')||!validItem(x))return msg('Bitte Menge und beide Nährwerte prüfen.')
+saveItem(x)}
+function saveItem(x){
 if(!db.days[day])db.days[day]=[]
 if(idx<0)db.days[day].unshift(x);else db.days[day][idx]=x
 persist()}
-function validItem(x){return typeof x.name=='string'&&['g','ml','Portion'].includes(x.unit)&&x.base===(x.unit=='Portion'?1:100)&&[x.qty,x.k,x.p].every(n=>Number.isFinite(n)&&n>=0&&n<=50000)&&x.qty>0&&x.p<=(x.base==100?100:1000)&&x.k<=(x.base==100?1000:50000)&&(!x.pack||Number.isFinite(x.pack))}
+function validItem(x){return typeof x.name=='string'&&['g','ml','Portion'].includes(x.unit)&&x.base===(x.unit=='Portion'?1:100)&&[x.qty,x.k].every(n=>Number.isFinite(n)&&n>=0&&n<=50000)&&x.qty>0&&(x.quick===true?x.p===null&&x.unit==='Portion'&&x.qty===1:Number.isFinite(x.p)&&x.p>=0&&x.p<=(x.base==100?100:1000))&&x.k<=(x.base==100?1000:50000)&&(!x.pack||Number.isFinite(x.pack))}
 function persist(){if(!db.targets[day])db.targets[day]=calc(db.p,trend());save();home()}
 function removeItem(){ask('Diesen Eintrag löschen?',()=>{db.days[day].splice(idx,1);persist()})}
 function recent(){let seen=new Set();return Object.values(db.days).flat().sort((a,b)=>b.time-a.time).filter(x=>{let k=x.code||x.name;if(seen.has(k))return false;seen.add(k);return true})}
 function search(){render('search',heading('Lebensmittel')+'<article>'+field('Produktname oder Barcode','query','','text')+btn('Online suchen','lookup()','primary')+'<p>Suchbegriff oder Barcode wird an Open Food Facts gesendet. Daten unter ODbL.</p></article><div id="matches"></div>'+btn('Manuell eintragen','manual()'));$('#query').onkeydown=e=>{if(e.key=='Enter')lookup()};$('#query').oninput=local;local()}
 function local(){serial++;let q=val('query').toLowerCase();show(recent().filter(x=>x.name.toLowerCase().includes(q)||q&&x.code===q).slice(0,30),'Zuletzt verwendet')}
-function show(xs,t){found=xs;$('#matches').innerHTML='<h2>'+esc(t)+'</h2><article>'+(xs.map((x,i)=>row(esc(x.name)+'<small>'+num(x.qty)+' '+(x.unit=='Portion'&&x.qty!=1?'Portionen':x.unit)+'</small>',x.k===''||x.p===''?'Werte ergänzen':Math.round(x.k*x.qty/x.base)+' kcal<small>'+num(x.p*x.qty/x.base)+' g Eiweiß</small>','form(found['+i+'])')).join('')||'<p>Keine passenden Einträge.</p>')+'</article>'}
+function show(xs,t){found=xs;$('#matches').innerHTML='<h2>'+esc(t)+'</h2><article>'+(xs.map((x,i)=>row(entryName(x),entryValues(x),'form(found['+i+'])')).join('')||'<p>Keine passenden Einträge.</p>')+'</article>'}
 function scan(){search();Device.scan()}
 function scanned(code){search();$('#query').value=code;lookup()}
 function lookup(){let q=val('query'),code=/^([0-9]{8}|[0-9]{12,14})$/.test(q)
@@ -96,7 +119,7 @@ return {name:o.product_name_de||o.product_name||(Array.isArray(o.brands)?o.brand
 if(code)return form(xs[0]||{code:q,name:'',qty:100,base:100,unit:'g',k:'',p:''})
 show(xs,'Open Food Facts')
 }catch(e){local();msg('Online-Suche nicht erreichbar. Bitte lokal oder manuell eintragen.')}};Device.lookup(q,code,id)}
-function settings(){render('settings',heading('Einstellungen')+'<article>'+row('Profil & Tagesziele','›','profile()')+row('Sicherung erstellen','›','Device.file(true)')+row('Sicherung laden','›','Device.file(false)')+'</article><p>Sicherungen enthalten persönliche Daten im Klartext. Bitte privat aufbewahren.</p><h2>Softwareupdate</h2><article>'+btn('Update herunterladen','urlAction(1)','primary')+btn('Downloadlink teilen','urlAction(2)')+'</article><p>KalorienMinus 1.0.2 · Für Updates die neue APK über die vorhandene Version installieren.</p><h2>Quellen</h2><article>'+btn('Open Food Facts · ODbL','source(0)')+btn('ZXing · Apache 2.0','source(1)')+'</article><p>Nur Suchanfragen und Barcodes für neue Produkte werden online abgefragt. Für die Kameraerkennung bleiben die Bilder auf dem Gerät.</p>')}
+function settings(){render('settings',heading('Einstellungen')+'<article>'+row('Profil & Tagesziele','›','profile()')+row('Sicherung erstellen','›','Device.file(true)')+row('Sicherung laden','›','Device.file(false)')+'</article><p>Sicherungen enthalten persönliche Daten im Klartext. Bitte privat aufbewahren.</p><h2>Softwareupdate</h2><article>'+btn('Update herunterladen','urlAction(1)','primary')+btn('Downloadlink teilen','urlAction(2)')+'</article><p>KalorienMinus 1.0.3 · Für Updates die neue APK über die vorhandene Version installieren.</p><h2>Quellen</h2><article>'+btn('Open Food Facts · ODbL','source(0)')+btn('ZXing · Apache 2.0','source(1)')+'</article><p>Nur Suchanfragen und Barcodes für neue Produkte werden online abgefragt. Für die Kameraerkennung bleiben die Bilder auf dem Gerät.</p>')}
 function source(i){Device.link(i?'https://github.com/zxing/zxing/blob/master/LICENSE':'https://de.openfoodfacts.org/data',false)}
 function urlAction(a){Device.link('https://github.com/lupperma-pixel/KalorienMinus/releases/latest/download/KalorienMinus.apk',a==2)}
 function restore(s){try{let x=JSON.parse(s),ok=o=>o&&o.constructor===Object&&Object.keys(o).every(k=>/^\d{4}-\d\d-\d\d$/.test(k)&&Number.isFinite(Date.parse(k)))
